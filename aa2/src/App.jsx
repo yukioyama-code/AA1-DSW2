@@ -1,5 +1,8 @@
 import { Link, Outlet, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import Produto from './Produto.jsx';
+import CadastroVendedor from './CadastroVendedor.jsx';
+import PainelVendedor from './PainelVendedor.jsx';
+import { useVendedor, VendedorProvider } from './VendedorContexto.jsx';
 
 
 //Criando componentes bases para cada rota
@@ -33,24 +36,22 @@ function Payment() {
   );
 }
 
-function SellerDashboard() {
-  return <h1 className="text-2xl font-bold">Painel do vendedor</h1>;
-}
-
 function NotFound() {
   return <h1 className="text-2xl font-bold">Página não encontrada</h1>;
 }
 
 function Layout() {
+  const { aviso } = useVendedor();
   return (
     <>
       <header className="border-b border-line bg-white">
-        <nav aria-label="Navegação principal" className="mx-auto flex max-w-5xl flex-wrap gap-4 px-4 py-4">
+        <nav aria-label="Navegação principal" className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-4 sm:px-6">
           <Link className="font-semibold text-brand-dark" to="/">Início</Link>
           <Link className="font-semibold text-brand-dark" to="/vendedor">Área do vendedor</Link>
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        {aviso && <p className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-warning" role="status">{aviso}</p>}
         <Outlet />
       </main>
     </>
@@ -59,14 +60,17 @@ function Layout() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/produto/:productId" element={<Produto />} />
-      <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/pagamento/:productId" element={<Payment />} />
-        <Route path="/vendedor" element={<SellerDashboard />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <VendedorProvider>
+      <Routes>
+        <Route path="/produto/:productId" element={<Produto />} />
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/pagamento/:productId" element={<Payment />} />
+          <Route path="/cadastro-vendedor" element={<CadastroVendedor />} />
+          <Route path="/vendedor" element={<PainelVendedor />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </VendedorProvider>
   );
 }

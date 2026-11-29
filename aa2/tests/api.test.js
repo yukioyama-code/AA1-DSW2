@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+test('API de vendedores e avisos, com banco temporário isolado', { timeout: 20000 }, async t => {
+  const diretorio = await mkdtemp(join(tmpdir(), 'vendinha-api-test-'));
+  const database = join(diretorio, 'db.json');
+  const processo = spawn(process.execPath, [fileURLToPath(new URL('../server/index.js', import.meta.url))], {
+    env: { ...process.env, VENDINHA_DB_FILE: database, VENDINHA_API_PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  t.after(async () => {
+    if (processo.exitCode === null) {
+      const encerrado = once(processo, 'exit');
+      processo.kill();
+      await encerrado;
+    }
+    await rm(diretorio, { recursive: true, force: true });
+  });
+  let logs = '';
+  const base = await new Promise((resolve, reject) => {
+    const limite = setTimeout(() => reject(new Error(`A API não iniciou: ${logs}`)), 10000);
+    processo.on('error', erro => { clearTimeout(limite); reject(erro); });
+    processo.on('exit', () => { clearTimeout(limite); reject(new Error(`A API encerrou: ${logs}`)); });
+    processo.stderr.on('data', trecho => { logs += trecho; });
+    processo.stdout.on('data', trecho => {
+      logs += trecho;
+      const endereco = logs.match(/http:\/\/127\.0\.0\.1:\d+\/api/);
+      if (endereco) { clearTimeout(limite); resolve(endereco[0]); }
+    });
+  });
+  async function requisitar(caminho, method = 'GET', body) {
+    const resposta = await fetch(`${base}${caminho}`, { method, ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+    return { status: resposta.status, dados: await resposta.json() };
+  }
+  const cadastro = { nome: 'Carolina', cidade: 'São Carlos', tipoChavePix: 'email', chavePix: 'CAROL@EXEMPLO.COM' };
+  let vendedor;
+  let aviso;
+  const produtoOriginal = (await requisitar('/produtos/cafe-coado')).dados;
+
+  await t.test('cria e edita vendedor, preserva id e não altera Ana ou o café', async () => {
+    const criado = await requisitar('/vendedores', 'POST', { ...cadastro, id: 'ana-martins', intruso: true });
+    assert.equal(criado.status, 201);
+    vendedor = criado.dados;
+    assert.notEqual(vendedor.id, 'ana-martins');
+    assert.equal(vendedor.chavePix, 'carol@exemplo.com');
+    assert.equal(vendedor.intruso, undefined);
+    const editado = await requisitar(`/vendedores/${vendedor.id}`, 'PATCH', { nome: 'Carolina Nogai', id: 'outra', intruso: true });
+    assert.equal(editado.status, 200);
+    assert.equal(editado.dados.id, vendedor.id);
+    assert.equal(editado.dados.nome, 'Carolina Nogai');
+    assert.equal(editado.dados.intruso, undefined);
+    assert.equal((await requisitar('/vendedores/ana-martins')).dados.nome, 'Ana Martins');
+    assert.deepEqual((await requisitar('/produtos/cafe-coado')).dados, produtoOriginal);
+    assert.deepEqual((await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados, []);
+    const persistido = JSON.parse(await readFile(database, 'utf8'));
+    assert.equal(persistido.vendedores.find(item => item.id === vendedor.id).nome, 'Carolina Nogai');
+  });
+
+  await t.test('rejeita cadastro inválido, edição inválida e vendedor inexistente', async () => {
+    assert.equal((await requisitar('/vendedores', 'POST', {})).status, 422);
+    for (const tipo of ['email', 'cpf', 'cnpj', 'phone', 'random']) {
+      assert.equal((await requisitar('/vendedores', 'POST', { ...cadastro, tipoChavePix: tipo, chavePix: 'invalida' })).status, 422);
+    }
+    assert.equal((await requisitar(`/vendedores/${vendedor.id}`, 'PATCH', { nome: '' })).status, 422);
+    assert.equal((await requisitar('/vendedores/inexistente', 'PATCH', cadastro)).status, 404);
+  });
+
+  await t.test('mantém criação de avisos da página pública e filtros por vendedor', async () => {
+    const criado = await requisitar('/avisosEstoque', 'POST', { produtoId: 'cafe-coado', estoqueExibido: 12, quantidadeEncontrada: 8, observacao: ' Conferir a prateleira. ' });
+    assert.equal(criado.status, 201);
+    aviso = criado.dados;
+    assert.equal(aviso.situacao, 'pendente');
+    assert.equal(aviso.observacao, 'Conferir a prateleira.');
+    assert.equal((await requisitar('/avisosEstoque?vendedorId=ana-martins')).dados.length, 1);
+    assert.deepEqual((await requisitar(`/avisosEstoque?vendedorId=${vendedor.id}`)).dados, []);
+    assert.equal((await requisitar('/avisosEstoque', 'POST', { produtoId: 'cafe-coado', estoqueExibido: 11, quantidadeEncontrada: 8 })).status, 409);
+    assert.equal((await requisitar('/avisosEstoque', 'POST', { produtoId: 'cafe-coado', estoqueExibido: 12, quantidadeEncontrada: 12 })).status, 422);
+  });
+
+  await t.test('conferência verifica associação, é idempotente e preserva estoque e histórico', async () => {
+    const caminho = `/avisosEstoque/${aviso.id}/conferencia`;
+    assert.equal((await requisitar(caminho, 'POST', { vendedorId: vendedor.id })).status, 403);
+    const conferido = await requisitar(caminho, 'POST', { vendedorId: 'ana-martins' });
+    assert.equal(conferido.status, 200);
+    assert.equal(conferido.dados.situacao, 'conferido');
+    assert.ok(Number.isFinite(Date.parse(conferido.dados.conferidoEm)));
+    for (const chave of Object.keys(aviso).filter(chave => chave !== 'situacao')) assert.deepEqual(conferido.dados[chave], aviso[chave]);
+    assert.deepEqual((await requisitar(caminho, 'POST', { vendedorId: 'ana-martins' })).dados, conferido.dados);
+    assert.deepEqual((await requisitar('/produtos/cafe-coado')).dados, produtoOriginal);
+    assert.equal((await requisitar('/avisosEstoque/inexistente/conferencia', 'POST', { vendedorId: 'ana-martins' })).status, 404);
+    const persistido = JSON.parse(await readFile(database, 'utf8'));
+    assert.equal(persistido.avisosEstoque[0].conferidoEm, conferido.dados.conferidoEm);
+  });
+
+  await t.test('demais mutações permanecem bloqueadas', async () => {
+    assert.equal((await requisitar('/produtos/cafe-coado', 'PATCH', { estoque: 100 })).status, 405);
+    assert.equal((await requisitar(`/avisosEstoque/${aviso.id}`, 'PATCH', { situacao: 'conferido' })).status, 405);
+    assert.equal((await requisitar(`/vendedores/${vendedor.id}`, 'DELETE')).status, 405);
+  });
+});
