@@ -3,6 +3,7 @@ import { constants, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import jsonServer from 'json-server';
 import { validarAvisoEstoque } from '../src/validarAvisoEstoque.js';
+import { validarVendedor } from '../src/vendedorRegras.js';
 
 const seed = fileURLToPath(new URL('./seed.json', import.meta.url));
 const database = process.env.VENDINHA_DB_FILE || fileURLToPath(new URL('./db.json', import.meta.url));
@@ -19,7 +20,40 @@ server.disable('jsonp callback');
 server.use(jsonServer.bodyParser);
 server.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
+  next();
+});
 
+server.post('/api/vendedores', (req, res) => {
+  const { dados, erros } = validarVendedor(req.body);
+  if (Object.keys(erros).length) return res.status(422).json({ mensagem: 'Confira os dados do vendedor.', campos: erros });
+  const vendedor = { id: randomUUID(), ...dados };
+  router.db.get('vendedores').push(vendedor).write();
+  return res.status(201).json(vendedor);
+});
+
+server.patch('/api/vendedores/:id', (req, res) => {
+  const registro = router.db.get('vendedores').find({ id: req.params.id });
+  const atual = registro.value();
+  if (!atual) return res.status(404).json({ mensagem: 'Vendedor não encontrado.' });
+  const { dados, erros } = validarVendedor({ ...atual, ...req.body });
+  if (Object.keys(erros).length) return res.status(422).json({ mensagem: 'Confira os dados do vendedor.', campos: erros });
+  // Somente os campos normalizados entram no cadastro; id e associações não mudam.
+  registro.assign(dados).write();
+  return res.json(registro.value());
+});
+
+server.post('/api/avisosEstoque/:id/conferencia', (req, res) => {
+  const registro = router.db.get('avisosEstoque').find({ id: req.params.id });
+  const aviso = registro.value();
+  if (!aviso) return res.status(404).json({ mensagem: 'Aviso não encontrado.' });
+  if (typeof req.body?.vendedorId !== 'string' || aviso.vendedorId !== req.body.vendedorId) {
+    return res.status(403).json({ mensagem: 'Este aviso não pertence ao vendedor selecionado.' });
+  }
+  if (aviso.situacao !== 'conferido') registro.assign({ situacao: 'conferido', conferidoEm: new Date().toISOString() }).write();
+  return res.json(registro.value());
+});
+
+server.use('/api', (req, res, next) => {
   if (req.method === 'GET') return next();
   if (req.method !== 'POST' || req.path !== '/avisosEstoque') {
     return res.status(405).json({ mensagem: 'Operação indisponível.' });
