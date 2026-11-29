@@ -2,6 +2,7 @@ import { Link, Outlet, Route, Routes } from 'react-router-dom';
 import Produto from './Produto.jsx';
 import Pagamento from './Pagamento.jsx';
 import CadastroVendedor from './CadastroVendedor.jsx';
+import CadastroProduto from './CadastroProduto.jsx';
 import PainelVendedor from './PainelVendedor.jsx';
 import { useVendedor, VendedorProvider } from './VendedorContexto.jsx';
 
@@ -46,6 +47,7 @@ export default function App() {
       <Routes>
         <Route path="/produto/:productId" element={<Produto />} />
         <Route path="/pagamento/:productId" element={<Pagamento />} />
+        <Route path="/cadastro-produto" element={<CadastroProduto />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/cadastro-vendedor" element={<CadastroVendedor />} />

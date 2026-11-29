@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import jsonServer from 'json-server';
 import { validarAvisoEstoque } from '../src/validarAvisoEstoque.js';
 import { validarVendedor } from '../src/vendedorRegras.js';
+import { validarProduto } from '../src/produtoRegras.js';
 
 const seed = fileURLToPath(new URL('./seed.json', import.meta.url));
 const database = process.env.VENDINHA_DB_FILE || fileURLToPath(new URL('./db.json', import.meta.url));
@@ -21,6 +22,17 @@ server.use(jsonServer.bodyParser);
 server.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
+});
+
+server.post('/api/produtos', (req, res) => {
+  const { dados, erros } = validarProduto(req.body);
+  if (Object.keys(erros).length) return res.status(422).json({ mensagem: 'Confira os dados do produto.', campos: erros });
+  if (!router.db.get('vendedores').find({ id: dados.vendedorId }).value()) {
+    return res.status(404).json({ mensagem: 'Vendedor não encontrado. Confira o vendedor selecionado no painel.' });
+  }
+  const produto = { id: randomUUID(), ...dados };
+  router.db.get('produtos').push(produto).write();
+  return res.status(201).json(produto);
 });
 
 server.post('/api/vendedores', (req, res) => {
