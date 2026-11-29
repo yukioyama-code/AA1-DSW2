@@ -1,5 +1,6 @@
-import { Link, Outlet, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Outlet, Route, Routes } from 'react-router-dom';
 import Produto from './Produto.jsx';
+import Pagamento from './Pagamento.jsx';
 import CadastroVendedor from './CadastroVendedor.jsx';
 import PainelVendedor from './PainelVendedor.jsx';
 import { useVendedor, VendedorProvider } from './VendedorContexto.jsx';
@@ -12,25 +13,6 @@ function Home() {
       <h1 className="text-3xl font-bold">Vendinha por Confiança</h1>
       <Link className="mt-4 inline-block text-brand underline" to="/produto/cafe-coado">
         Abrir Café coado
-      </Link>
-    </>
-  );
-}
-
-function Payment() {
-  const { productId } = useParams();
-  const [params] = useSearchParams();
-  const quantidade = Number(params.get('quantidade'));
-
-  return (
-    <>
-      <h1 className="text-2xl font-bold">Pagamento</h1>
-      <p className="mt-2 text-muted">Código do produto: {productId}</p>
-      {Number.isSafeInteger(quantidade) && quantidade > 0 && (
-        <p className="mt-2 text-muted">Quantidade escolhida: {quantidade}</p>
-      )}
-      <Link className="mt-4 inline-block text-brand underline" to={`/produto/${encodeURIComponent(productId)}`}>
-        Voltar ao produto
       </Link>
     </>
   );
@@ -63,9 +45,9 @@ export default function App() {
     <VendedorProvider>
       <Routes>
         <Route path="/produto/:productId" element={<Produto />} />
+        <Route path="/pagamento/:productId" element={<Pagamento />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
-          <Route path="/pagamento/:productId" element={<Payment />} />
           <Route path="/cadastro-vendedor" element={<CadastroVendedor />} />
           <Route path="/vendedor" element={<PainelVendedor />} />
           <Route path="*" element={<NotFound />} />

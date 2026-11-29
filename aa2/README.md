@@ -24,7 +24,7 @@ Abra o endereço exibido pelo Vite. O navegador usa esse mesmo endereço para as
 | --- | --- |
 | `/` | Início |
 | `/produto/cafe-coado` | Café coado, com dados carregados da API |
-| `/pagamento/cafe-coado?quantidade=2` | Tela provisória que recebe o produto e a quantidade |
+| `/pagamento/cafe-coado?quantidade=2` | Resumo do pagamento e Pix Copia e Cola |
 | `/vendedor` | Painel do vendedor |
 | `/cadastro-vendedor` | Cadastro ou edição do vendedor selecionado |
 
@@ -33,6 +33,8 @@ O JSON Server carrega `server/seed.json` na primeira execução e grava os aviso
 A página do produto consulta `GET /api/produtos/:id` e `GET /api/vendedores/:id`. O formulário envia `produtoId`, `estoqueExibido`, `quantidadeEncontrada` e `observacao` para `POST /api/avisosEstoque`. O servidor valida a quantidade e a observação, verifica se o estoque exibido ainda é atual e registra o aviso como pendente.
 
 ## Cadastro e painel do vendedor
+
+Para testar o pagamento, selecione a **vendedora de demonstração** e complete o cadastro da Ana em **Editar cadastro** com uma cidade e uma chave Pix fictícia, como `ana@example.com`. Abra o Café coado pelo painel, selecione duas unidades e clique em **Ver pagamento via Pix**. A tela consulta o preço e o estoque na API, mostra o total de R$ 6,00 e permite copiar o código. A chave fictícia serve para demonstrar a geração e a cópia do código. O registro da retirada e a baixa de estoque entram em uma etapa posterior.
 
 Ao abrir `/vendedor` sem uma seleção ativa, a aplicação encaminha para `/cadastro-vendedor`. Cadastre nome, cidade, tipo de chave Pix e chave Pix para criar um vendedor com identificador próprio. O painel desse novo vendedor começa vazio; cadastro de produtos, ajustes de estoque, vendas e relatórios serão implementados em outras entregas.
 

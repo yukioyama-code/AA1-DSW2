@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AvisoEstoque from './AvisoEstoque.jsx';
+import { imagemProduto } from './imagensProduto.js';
 
-const imagens = import.meta.glob('../../imgs/*', { eager: true, query: '?url', import: 'default' });
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function SeletorQuantidade({ quantidade, estoque, alterar }) {
@@ -23,7 +23,7 @@ function SeletorQuantidade({ quantidade, estoque, alterar }) {
 function DetalhesProduto({ produto, vendedor }) {
   const { id, nome, descricao, categoria, imagem, imagemAlt, precoCentavos, estoque } = produto;
   const [quantidade, setQuantidade] = useState(estoque > 0 ? 1 : 0);
-  const foto = imagens[`../../imgs/${imagem}`];
+  const foto = imagemProduto(imagem);
   const pagamento = `/pagamento/${encodeURIComponent(id)}?quantidade=${quantidade}`;
   const classePagamento = 'mt-7 flex min-h-13 w-full items-center justify-center rounded-xl bg-brand px-5 font-extrabold text-white shadow-lg shadow-brand/20';
 
