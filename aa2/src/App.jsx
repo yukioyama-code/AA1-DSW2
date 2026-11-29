@@ -1,24 +1,11 @@
 import { Link, Outlet, Route, Routes } from 'react-router-dom';
+import Inicio from './Inicio.jsx';
 import Produto from './Produto.jsx';
 import Pagamento from './Pagamento.jsx';
 import CadastroVendedor from './CadastroVendedor.jsx';
 import CadastroProduto from './CadastroProduto.jsx';
 import PainelVendedor from './PainelVendedor.jsx';
 import { useVendedor, VendedorProvider } from './VendedorContexto.jsx';
-
-
-//Criando componentes bases para cada rota
-function Home() {
-  return (
-    <>
-      <h1 className="text-3xl font-bold">Vendinha por Confiança</h1>
-      <Link className="mt-4 inline-block text-brand underline" to="/produto/cafe-coado">
-        Abrir Café coado
-      </Link>
-    </>
-  );
-}
-
 function NotFound() {
   return <h1 className="text-2xl font-bold">Página não encontrada</h1>;
 }
@@ -45,11 +32,11 @@ export default function App() {
   return (
     <VendedorProvider>
       <Routes>
+        <Route path="/" element={<Inicio />} />
         <Route path="/produto/:productId" element={<Produto />} />
         <Route path="/pagamento/:productId" element={<Pagamento />} />
         <Route path="/cadastro-produto" element={<CadastroProduto />} />
         <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
           <Route path="/cadastro-vendedor" element={<CadastroVendedor />} />
           <Route path="/vendedor" element={<PainelVendedor />} />
           <Route path="*" element={<NotFound />} />
