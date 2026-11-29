@@ -6,8 +6,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { calcularPagamento, gerarCodigoPix } from '../src/pagamentoPix.js';
 
-test('API de vendedores e avisos, com banco temporário isolado', { timeout: 20000 }, async t => {
+test('API de vendedores, produtos e avisos, com banco temporário isolado', { timeout: 20000 }, async t => {
   const diretorio = await mkdtemp(join(tmpdir(), 'vendinha-api-test-'));
   const database = join(diretorio, 'db.json');
   const processo = spawn(process.execPath, [fileURLToPath(new URL('../server/index.js', import.meta.url))], {
@@ -95,6 +96,36 @@ test('API de vendedores e avisos, com banco temporário isolado', { timeout: 200
     assert.equal((await requisitar('/avisosEstoque/inexistente/conferencia', 'POST', { vendedorId: 'ana-martins' })).status, 404);
     const persistido = JSON.parse(await readFile(database, 'utf8'));
     assert.equal(persistido.avisosEstoque[0].conferidoEm, conferido.dados.conferidoEm);
+  });
+
+  const novoProduto = { vendedorId: vendedor.id, nome: ' Cookie ', categoria: 'Doces', precoCentavos: 350, estoque: 5 };
+
+  await t.test('cadastra produto, lista no painel e usa os dados no pagamento', async () => {
+    const imagem = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO/aL6sAAAAASUVORK5CYII=';
+    const criado = await requisitar('/produtos', 'POST', { ...novoProduto, imagem, id: 'cafe-coado' });
+    assert.equal(criado.status, 201);
+    const produto = criado.dados;
+    assert.notEqual(produto.id, 'cafe-coado');
+    assert.equal(produto.nome, 'Cookie');
+    assert.equal(produto.estoqueMinimo, 0);
+    assert.equal(produto.imagem, imagem);
+    assert.deepEqual((await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados, [produto]);
+    assert.deepEqual((await requisitar(`/produtos/${produto.id}`)).dados, produto);
+    const total = calcularPagamento(produto, 2);
+    assert.equal(total, 700);
+    assert.match(gerarCodigoPix(vendedor, total), /54047\.00/);
+    const persistido = JSON.parse(await readFile(database, 'utf8'));
+    assert.deepEqual(persistido.produtos.find(item => item.id === produto.id), produto);
+    assert.deepEqual((await requisitar('/produtos/cafe-coado')).dados, produtoOriginal);
+  });
+
+  await t.test('rejeita preço ou estoque inválido e vendedor inexistente', async () => {
+    for (const campos of [{ precoCentavos: -100 }, { precoCentavos: '350' }, { estoque: 1.5 }, { estoqueMinimo: -1 }]) {
+      assert.equal((await requisitar('/produtos', 'POST', { ...novoProduto, ...campos })).status, 422);
+    }
+    assert.equal((await requisitar('/produtos', 'POST', { ...novoProduto, imagem: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 422);
+    assert.equal((await requisitar('/produtos', 'POST', { ...novoProduto, vendedorId: 'inexistente' })).status, 404);
+    assert.equal((await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados.length, 1);
   });
 
   await t.test('demais mutações permanecem bloqueadas', async () => {

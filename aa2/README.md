@@ -24,9 +24,10 @@ Abra o endereço exibido pelo Vite. O navegador usa esse mesmo endereço para as
 | --- | --- |
 | `/` | Início |
 | `/produto/cafe-coado` | Café coado, com dados carregados da API |
-| `/pagamento/cafe-coado?quantidade=2` | Tela provisória que recebe o produto e a quantidade |
+| `/pagamento/cafe-coado?quantidade=2` | Resumo do pagamento e Pix Copia e Cola |
 | `/vendedor` | Painel do vendedor |
 | `/cadastro-vendedor` | Cadastro ou edição do vendedor selecionado |
+| `/cadastro-produto` | Cadastro de produto da vendinha selecionada |
 
 O JSON Server carrega `server/seed.json` na primeira execução e grava os avisos em `server/db.json`. Para voltar aos dados iniciais, pare a API e remova o arquivo local `server/db.json`. O próximo início recria o arquivo a partir da carga inicial.
 
@@ -34,7 +35,11 @@ A página do produto consulta `GET /api/produtos/:id` e `GET /api/vendedores/:id
 
 ## Cadastro e painel do vendedor
 
-Ao abrir `/vendedor` sem uma seleção ativa, a aplicação encaminha para `/cadastro-vendedor`. Cadastre nome, cidade, tipo de chave Pix e chave Pix para criar um vendedor com identificador próprio. O painel desse novo vendedor começa vazio; cadastro de produtos, ajustes de estoque, vendas e relatórios serão implementados em outras entregas.
+Para testar o pagamento, selecione a **vendedora de demonstração** e complete o cadastro da Ana em **Editar cadastro** com uma cidade e uma chave Pix fictícia, como `ana@example.com`. Abra o Café coado pelo painel, selecione duas unidades e clique em **Ver pagamento via Pix**. A tela consulta o preço e o estoque na API, mostra o total de R$ 6,00 e permite copiar o código. A chave fictícia serve para demonstrar a geração e a cópia do código. O registro da retirada e a baixa de estoque entram em uma etapa posterior.
+
+Ao abrir `/vendedor` sem uma seleção ativa, a aplicação encaminha para `/cadastro-vendedor`. Cadastre nome, cidade, tipo de chave Pix e chave Pix para criar um vendedor com identificador próprio.
+
+No painel, use **Cadastrar produto**, preencha nome, categoria, preço e estoque inicial. Descrição, estoque mínimo e imagem (JPG, PNG ou WebP de até 2 MB) são opcionais. A etiqueta ao lado é uma prévia ilustrativa. Ao salvar, o painel lista o novo produto com o link para a página pública. Com estoque positivo e os dados Pix do vendedor completos, selecione uma quantidade na página do produto e avance para o pagamento.
 
 Para demonstrar os dados existentes, use **Usar vendedora de demonstração**. Essa ação seleciona `ana-martins`, que já possui o Café coado. Seu cadastro inicial contém apenas nome e identificador: o painel avisa que é necessário completar os dados Pix em **Editar cadastro**. Se Ana não existir na base, a aplicação informa o problema, sem recriá-la automaticamente.
 
@@ -49,6 +54,7 @@ Os avisos pendentes aparecem primeiro, com os mais recentes no início de cada s
 | Operação | Corpo / comportamento |
 | --- | --- |
 | `POST /api/vendedores` | `{ nome, cidade, tipoChavePix, chavePix }`; retorna o cadastro normalizado com `id` gerado pelo servidor e status 201. |
+| `POST /api/produtos` | `{ vendedorId, nome, categoria, descricao, precoCentavos, estoque, estoqueMinimo, imagem }`; a imagem opcional é uma URL de dados. Valida os dados, vincula a um vendedor existente e retorna o produto com status 201. |
 | `PATCH /api/vendedores/:id` | Atualiza os campos cadastrais enviados, valida o cadastro resultante e preserva o identificador. |
 | `GET /api/produtos?vendedorId=:id` | Lista os produtos do vendedor. |
 | `GET /api/avisosEstoque?vendedorId=:id` | Lista os avisos do vendedor. |

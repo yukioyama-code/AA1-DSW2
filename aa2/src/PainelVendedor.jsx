@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { consultarApi } from './api.js';
 import { chaveFiltroAvisos, filtrosAvisos, lerPreferencia, salvarPreferencia } from './armazenamento.js';
 import { EstadoVendedor } from './CadastroVendedor.jsx';
 import { useVendedor } from './VendedorContexto.jsx';
+import { imagemProduto } from './imagensProduto.js';
 import { indicadoresEstoque, ordenarAvisos, situacaoEstoque, validarVendedor } from './vendedorRegras.js';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const data = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-const imagens = import.meta.glob('../../imgs/*', { eager: true, query: '?url', import: 'default' });
 const acao = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-4 py-2 text-sm font-bold text-brand disabled:opacity-50';
 const situacoes = {
   disponivel: { nome: 'Disponível', classe: 'bg-emerald-50 text-success' },
@@ -76,7 +76,7 @@ function Produtos({ consulta }) {
         <ul className="mt-4 divide-y divide-line">
           {consulta.dados.map(produto => {
             const situacao = situacoes[situacaoEstoque(produto)];
-            const foto = imagens[`../../imgs/${produto.imagem}`];
+            const foto = imagemProduto(produto.imagem);
             return (
               <li key={produto.id} className="flex flex-wrap items-center gap-3 py-4">
                 {foto && <img className="size-14 shrink-0 rounded-xl object-cover" src={foto} alt="" />}
@@ -171,6 +171,7 @@ function Avisos({ vendedorId, consulta, aoConferir }) {
 function ConteudoPainel({ vendedor }) {
   const { trocar } = useVendedor();
   const navegar = useNavigate();
+  const { state } = useLocation();
   const produtos = useConsulta(`/produtos?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const avisos = useConsulta(`/avisosEstoque?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const [conferindo, setConferindo] = useState(false);
@@ -184,12 +185,14 @@ function ConteudoPainel({ vendedor }) {
           <p className="mt-2 break-words text-muted">Olá, {vendedor.nome}. Acompanhe sua vendinha.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white" to="/cadastro-produto">Cadastrar produto</Link>
           <button className={acao} type="button" disabled={conferindo || produtos.status === 'carregando' || avisos.status === 'carregando'} onClick={() => { produtos.atualizar(); avisos.atualizar(); }}>Atualizar painel</button>
           <Link className={acao} to="/cadastro-vendedor">Editar cadastro</Link>
           <button className={acao} type="button" onClick={() => { trocar(); navegar('/cadastro-vendedor'); }}>Trocar vendedor</button>
         </div>
       </div>
-      {cadastroIncompleto && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-warning">Complete os dados Pix desta vendinha em <Link className="font-bold underline" to="/cadastro-vendedor">Editar cadastro</Link>. Os produtos de demonstração continuam disponíveis para consulta.</p>}
+      {state?.produtoCadastrado && <p className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm font-bold text-success" role="status">Produto {state.produtoCadastrado} cadastrado.</p>}
+      {cadastroIncompleto && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-warning">Complete os dados Pix desta vendinha em <Link className="font-bold underline" to="/cadastro-vendedor">Editar cadastro</Link> para gerar o código de pagamento dos produtos.</p>}
       <Indicadores consulta={produtos} />
       <div className="mt-7 grid items-start gap-6 lg:grid-cols-[1.2fr_1fr]">
         <Produtos consulta={produtos} />
