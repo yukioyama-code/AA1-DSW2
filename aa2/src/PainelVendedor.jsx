@@ -16,6 +16,7 @@ const situacoes = {
   indisponivel: { nome: 'Indisponível', classe: 'bg-red-50 text-red-700' },
 };
 
+// Busca uma lista na API e controla carregamento, erro e nova tentativa.
 function useConsulta(caminho) {
   const [resultado, setResultado] = useState({ status: 'carregando', dados: [] });
   const [tentativa, setTentativa] = useState(0);
@@ -44,10 +45,12 @@ function FalhaConsulta({ consulta }) {
   );
 }
 
+// Exibe os totais calculados a partir dos produtos recebidos.
 function Indicadores({ consulta }) {
   if (consulta.status !== 'pronto') return null;
   const totais = indicadoresEstoque(consulta.dados);
   return (
+    // Os cartões passam de uma para duas e quatro colunas conforme a tela.
     <section aria-label="Resumo do estoque" className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {[
         ['Produtos cadastrados', totais.produtos, 'text-ink'],
@@ -64,6 +67,7 @@ function Indicadores({ consulta }) {
   );
 }
 
+// Lista os produtos com preço, estoque e link para a página pública.
 function Produtos({ consulta }) {
   return (
     <section aria-labelledby="produtos-titulo" className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6">
@@ -95,6 +99,7 @@ function Produtos({ consulta }) {
 }
 
 function Avisos({ vendedorId, consulta, aoConferir }) {
+  // Recupera o último filtro escolhido para este vendedor.
   const [inicial] = useState(() => lerPreferencia(chaveFiltroAvisos(vendedorId), 'todos', valor => filtrosAvisos.includes(valor)));
   const [filtro, setFiltro] = useState(inicial.valor);
   const [avisoStorage, setAvisoStorage] = useState(inicial.aviso);
@@ -107,6 +112,7 @@ function Avisos({ vendedorId, consulta, aoConferir }) {
   const pendentes = avisos.filter(aviso => aviso.situacao === 'pendente').length;
   const exibidos = avisos.filter(aviso => filtro === 'todos' || aviso.situacao === (filtro === 'pendentes' ? 'pendente' : 'conferido'));
 
+  // Registra a conferência na API sem alterar o estoque do produto.
   async function conferir(id) {
     if (trava.current) return;
     trava.current = true;
@@ -138,6 +144,7 @@ function Avisos({ vendedorId, consulta, aoConferir }) {
       <label className="mt-4 block text-sm font-bold" htmlFor="avisos-filtro">Exibir avisos</label>
       <select id="avisos-filtro" value={filtro} onChange={e => {
         setFiltro(e.target.value);
+        // Lembra o filtro para a próxima abertura do painel.
         setAvisoStorage(salvarPreferencia(chaveFiltroAvisos(vendedorId), e.target.value));
         setMensagem('');
       }} className="mt-2 min-h-12 w-full rounded-xl border border-line bg-white px-3">
@@ -172,6 +179,7 @@ function ConteudoPainel({ vendedor }) {
   const { trocar } = useVendedor();
   const navegar = useNavigate();
   const { state } = useLocation();
+  // Consulta somente os produtos e avisos do vendedor selecionado.
   const produtos = useConsulta(`/produtos?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const avisos = useConsulta(`/avisosEstoque?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const [conferindo, setConferindo] = useState(false);
@@ -202,6 +210,7 @@ function ConteudoPainel({ vendedor }) {
   );
 }
 
+// Sem vendedor selecionado, encaminha para o cadastro.
 export default function PainelVendedor() {
   const { vendedor, status } = useVendedor();
   if (status === 'vazio') return <Navigate to="/cadastro-vendedor" replace />;

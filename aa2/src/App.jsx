@@ -43,6 +43,7 @@ function Layout() {
 
 export default function App() {
   return (
+    // Disponibiliza o vendedor selecionado para as telas da aplicação.
     <VendedorProvider>
       <Routes>
         <Route path="/produto/:productId" element={<Produto />} />

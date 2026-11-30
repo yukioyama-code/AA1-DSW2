@@ -35,6 +35,7 @@ server.post('/api/produtos', (req, res) => {
   return res.status(201).json(produto);
 });
 
+// Valida e salva um novo vendedor com identificador próprio.
 server.post('/api/vendedores', (req, res) => {
   const { dados, erros } = validarVendedor(req.body);
   if (Object.keys(erros).length) return res.status(422).json({ mensagem: 'Confira os dados do vendedor.', campos: erros });
@@ -43,6 +44,7 @@ server.post('/api/vendedores', (req, res) => {
   return res.status(201).json(vendedor);
 });
 
+// Atualiza o cadastro sem mudar o identificador do vendedor.
 server.patch('/api/vendedores/:id', (req, res) => {
   const registro = router.db.get('vendedores').find({ id: req.params.id });
   const atual = registro.value();
@@ -54,6 +56,7 @@ server.patch('/api/vendedores/:id', (req, res) => {
   return res.json(registro.value());
 });
 
+// Confere um aviso do vendedor informado, sem alterar o estoque.
 server.post('/api/avisosEstoque/:id/conferencia', (req, res) => {
   const registro = router.db.get('avisosEstoque').find({ id: req.params.id });
   const aviso = registro.value();
@@ -61,6 +64,7 @@ server.post('/api/avisosEstoque/:id/conferencia', (req, res) => {
   if (typeof req.body?.vendedorId !== 'string' || aviso.vendedorId !== req.body.vendedorId) {
     return res.status(403).json({ mensagem: 'Este aviso não pertence ao vendedor selecionado.' });
   }
+  // Uma nova tentativa preserva a primeira data de conferência.
   if (aviso.situacao !== 'conferido') registro.assign({ situacao: 'conferido', conferidoEm: new Date().toISOString() }).write();
   return res.json(registro.value());
 });
