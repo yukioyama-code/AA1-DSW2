@@ -186,9 +186,9 @@ function ConteudoPainel({ vendedor }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white" to="/cadastro-produto">Cadastrar produto</Link>
-          <button className={acao} type="button" disabled={conferindo || produtos.status === 'carregando' || avisos.status === 'carregando'} onClick={() => { produtos.atualizar(); avisos.atualizar(); }}>Atualizar painel</button>
+          {/* <button className={acao} type="button" disabled={conferindo || produtos.status === 'carregando' || avisos.status === 'carregando'} onClick={() => { produtos.atualizar(); avisos.atualizar(); }}>Atualizar painel</button> */}
           <Link className={acao} to="/cadastro-vendedor">Editar cadastro</Link>
-          <button className={acao} type="button" onClick={() => { trocar(); navegar('/cadastro-vendedor'); }}>Trocar vendedor</button>
+          <button className={acao} type="button" onClick={() => { trocar(); navegar('/cadastro-vendedor'); }}>Sair</button>
         </div>
       </div>
       {state?.produtoCadastrado && <p className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm font-bold text-success" role="status">Produto {state.produtoCadastrado} cadastrado.</p>}

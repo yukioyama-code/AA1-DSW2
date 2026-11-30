@@ -85,7 +85,7 @@ function Formulario({ vendedor }) {
     <form ref={formulario} onSubmit={salvar} noValidate className="rounded-2xl border border-line bg-white p-5 shadow-card sm:p-8" aria-busy={ocupado}>
       <p className="text-xs font-black uppercase tracking-widest text-brand">Cadastro do vendedor</p>
       <h1 className="mt-2 text-2xl font-black">{vendedor ? 'Edite sua vendinha' : 'Configure sua vendinha'}</h1>
-      <p className="mt-3 text-sm leading-6 text-muted">Informe os dados de quem receberá o Pix. O cadastro fica salvo na API simulada deste projeto.</p>
+      <p className="mt-3 text-sm leading-6 text-muted">Informe os dados de quem receberá o Pix</p>
       <fieldset disabled={ocupado} className="mt-6 min-w-0 space-y-5">
         <div>
           <label className="block text-sm font-extrabold" htmlFor="seller-name">Nome do recebedor</label>
@@ -118,12 +118,11 @@ function Formulario({ vendedor }) {
           <p id="erro-chave" className="mt-1 text-sm text-red-700">{erros.chavePix}</p>
         </div>
       </fieldset>
-      <p className="mt-5 text-xs leading-5 text-muted">Este protótipo valida o formato dos dados e não consulta sua conta bancária. O navegador lembra apenas qual vendedor está selecionado.</p>
       <p className="mt-3 text-sm font-bold text-red-700" role="alert">{erro}</p>
       <button className={`${botao} mt-5 w-full`} type="submit" disabled={ocupado}>{ocupado ? 'Aguarde…' : 'Salvar e acessar o painel'}</button>
       {vendedor ? <Link className="mt-4 inline-flex min-h-11 items-center font-bold text-brand underline" to="/vendedor">Cancelar e voltar ao painel</Link> : (
         <div className="mt-6 border-t border-line pt-5">
-          <p className="text-sm leading-6 text-muted">Quer conhecer o painel? Ana Martins já possui um produto de exemplo. Um novo cadastro começará sem produtos.</p>
+          <p className="text-sm leading-6 text-muted">Ana Martins. Usuário de demonstração</p>
           <button type="button" className="mt-3 min-h-12 w-full rounded-xl border border-brand px-4 py-3 font-bold text-brand disabled:opacity-50" disabled={ocupado} onClick={demonstracao}>Usar vendedora de demonstração</button>
         </div>
       )}
