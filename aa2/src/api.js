@@ -1,3 +1,4 @@
+// Centraliza as requisições à API e as mensagens de erro.
 export async function consultarApi(caminho, opcoes = {}) {
   let resposta;
   try {

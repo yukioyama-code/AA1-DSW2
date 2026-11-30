@@ -7,10 +7,12 @@ export const tiposChavePix = {
   random: { nome: 'Chave aleatória', exemplo: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', limite: 36 },
 };
 
+// Mantém as letras e os acentos do nome da cidade.
 export function formatarCidade(valor) {
   return valor.normalize('NFC').replace(/[^\p{L}\p{M} '\u2019-]/gu, '').replace(/ +/g, ' ');
 }
 
+// Aplica a máscara de acordo com o tipo da chave Pix.
 export function mascararChavePix(valor, tipo) {
   if (tipo === 'email') return valor.replace(/\s/g, '').toLowerCase().slice(0, 77);
   let digitos = valor.replace(/\D/g, '');
@@ -33,6 +35,7 @@ export function mascararChavePix(valor, tipo) {
   return resultado;
 }
 
+// Confere o formato e prepara a chave para salvar na API.
 export function normalizarChavePix(chave, tipo) {
   const valor = typeof chave === 'string' ? chave.trim() : '';
   if (tipo === 'email' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor) && valor.length <= 77) return valor.toLowerCase();
@@ -49,6 +52,7 @@ export function normalizarChavePix(chave, tipo) {
   throw new Error('Confira o formato da chave Pix e o tipo selecionado.');
 }
 
+// Retorna os dados normalizados e os erros de cada campo.
 export function validarVendedor(entrada = {}) {
   const dados = {
     nome: typeof entrada?.nome === 'string' ? entrada.nome.normalize('NFC').trim() : '',
@@ -68,11 +72,13 @@ export function validarVendedor(entrada = {}) {
   return { dados, erros };
 }
 
+// Estoque zero é indisponível; sem limite definido, usa zero.
 export function situacaoEstoque(produto) {
   if (produto.estoque === 0) return 'indisponivel';
   return produto.estoque <= (produto.estoqueMinimo ?? 0) ? 'baixo' : 'disponivel';
 }
 
+// Calcula os quatro totais exibidos no painel.
 export function indicadoresEstoque(produtos) {
   return {
     produtos: produtos.length,
@@ -82,6 +88,7 @@ export function indicadoresEstoque(produtos) {
   };
 }
 
+// Mostra pendentes primeiro e os mais recentes de cada situação no início.
 export function ordenarAvisos(avisos) {
   return [...avisos].sort((a, b) => Number(a.situacao === 'conferido') - Number(b.situacao === 'conferido') || Date.parse(b.criadoEm) - Date.parse(a.criadoEm));
 }

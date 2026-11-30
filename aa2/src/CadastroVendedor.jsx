@@ -7,6 +7,7 @@ import { formatarCidade, mascararChavePix, tiposChavePix, validarVendedor } from
 const campo = 'mt-2 min-h-12 w-full rounded-xl border border-line bg-white px-3 focus-visible:outline-2 focus-visible:outline-brand';
 const botao = 'min-h-12 rounded-xl bg-brand px-5 py-3 font-extrabold text-white disabled:opacity-50';
 
+// Mostra o carregamento ou permite tentar novamente em caso de erro.
 export function EstadoVendedor() {
   const { status, erro, recarregar } = useVendedor();
   return status === 'carregando' ? <p role="status">Carregando vendedor…</p> : (
@@ -20,6 +21,7 @@ export function EstadoVendedor() {
 function Formulario({ vendedor }) {
   const { ativar } = useVendedor();
   const navegar = useNavigate();
+  // Na edição, preenche o formulário com os dados do vendedor.
   const [dados, setDados] = useState(() => ({ nome: vendedor?.nome || '', cidade: vendedor?.cidade || '', tipoChavePix: vendedor?.tipoChavePix || 'email', chavePix: vendedor?.chavePix || '' }));
   const [erros, setErros] = useState({});
   const [erro, setErro] = useState('');
@@ -34,11 +36,13 @@ function Formulario({ vendedor }) {
     setErro('');
   }
 
+  // Coloca o foco no primeiro campo que precisa de correção.
   function mostrarErros(campos) {
     setErros(campos);
     formulario.current?.elements.namedItem(Object.keys(campos)[0])?.focus();
   }
 
+  // Valida os campos e impede o envio repetido do formulário.
   async function salvar(evento) {
     evento.preventDefault();
     if (trava.current) return;
@@ -51,6 +55,7 @@ function Formulario({ vendedor }) {
     setOcupado(true);
     setErro('');
     try {
+      // POST cria um cadastro; PATCH atualiza o cadastro existente.
       const salvo = await consultarApi(vendedor ? `/vendedores/${encodeURIComponent(vendedor.id)}` : '/vendedores', {
         method: vendedor ? 'PATCH' : 'POST', body: JSON.stringify(validacao.dados),
       });
@@ -65,6 +70,7 @@ function Formulario({ vendedor }) {
     }
   }
 
+  // Usa a Ana para demonstrar o painel com os dados já cadastrados.
   async function demonstracao() {
     if (trava.current) return;
     trava.current = true;

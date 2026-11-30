@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { calcularPagamento, gerarCodigoPix } from '../src/pagamentoPix.js';
 
 test('API de vendedores, produtos e avisos, com banco temporário isolado', { timeout: 20000 }, async t => {
+  // Usa um banco temporário para não alterar os dados da aplicação.
   const diretorio = await mkdtemp(join(tmpdir(), 'vendinha-api-test-'));
   const database = join(diretorio, 'db.json');
   const processo = spawn(process.execPath, [fileURLToPath(new URL('../server/index.js', import.meta.url))], {

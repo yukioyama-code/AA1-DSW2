@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { formatarCidade, indicadoresEstoque, mascararChavePix, normalizarChavePix, ordenarAvisos, situacaoEstoque, validarVendedor } from '../src/vendedorRegras.js';
 import { chaveVendedorAtivo, lerPreferencia, salvarPreferencia } from '../src/armazenamento.js';
 
+// Dados fictícios usados para testar a validação e a normalização.
 const cadastro = { nome: ' Ana Martins ', cidade: 'São Carlos', tipoChavePix: 'email', chavePix: ' ANA@EXEMPLO.COM ' };
 
 test('cadastro normaliza espaços, acentos e chave, sem aceitar campos desconhecidos', () => {
