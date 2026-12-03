@@ -27,6 +27,7 @@ function DetalhesProduto({ produto, vendedor }) {
   const pagamento = `/pagamento/${encodeURIComponent(id)}?quantidade=${quantidade}`;
   const classePagamento = 'mt-7 flex min-h-13 w-full items-center justify-center rounded-xl bg-brand px-5 font-extrabold text-white shadow-lg shadow-brand/20';
 
+  // Limita a escolha à quantidade em estoque.
   function alterar(variacao) {
     setQuantidade(atual => Math.min(estoque, Math.max(1, atual + variacao)));
   }

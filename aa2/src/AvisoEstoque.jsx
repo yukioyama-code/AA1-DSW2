@@ -29,6 +29,7 @@ export default function AvisoEstoque({ produto }) {
     setEnviando(true);
 
     try {
+      // Envia a divergência para conferência do vendedor.
       const resposta = await fetch('/api/avisosEstoque', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

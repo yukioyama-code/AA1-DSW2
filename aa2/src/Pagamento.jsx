@@ -58,6 +58,7 @@ function ConfirmarRetirada({ produto, quantidade, caminhoProduto }) {
     setPendente(true);
     setErro('');
     try {
+      // Reutiliza o ID se for preciso reenviar a confirmação.
       tentativa.current ??= crypto.randomUUID();
       const resultado = await consultarApi('/vendas', {
         method: 'POST',
@@ -154,6 +155,7 @@ function ConsultaPagamento({ productId, quantidade }) {
     async function carregar() {
       try {
         const produto = await consultarApi(`/produtos/${encodeURIComponent(productId)}`, opcoes);
+        // Usa o preço e o estoque retornados pela API.
         const totalCentavos = calcularPagamento(produto, quantidade);
         const vendedor = await consultarApi(`/vendedores/${encodeURIComponent(produto.vendedorId)}`, opcoes);
         if (!controller.signal.aborted) setResultado({ produto, vendedor, totalCentavos });

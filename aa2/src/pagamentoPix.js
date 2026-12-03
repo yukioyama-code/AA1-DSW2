@@ -8,6 +8,7 @@ function campoPix(id, valor) {
   return id + String(tamanho).padStart(2, '0') + valor;
 }
 
+// Calcula o código de verificação do Pix.
 function checksumPix(payload) {
   let crc = 0xffff;
   for (const byte of encoder.encode(payload)) {
@@ -38,6 +39,7 @@ export function calcularPagamento(produto, quantidade) {
   return totalCentavos;
 }
 
+// Monta o Pix Copia e Cola com o valor e o recebedor.
 export function gerarCodigoPix(vendedor, totalCentavos) {
   const { dados, erros } = validarVendedor(vendedor);
   if (Object.keys(erros).length) {

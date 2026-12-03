@@ -70,7 +70,7 @@ function Indicadores({ consulta }) {
   );
 }
 
-// Lista os produtos com preço, estoque e link para a página pública.
+// Envia a quantidade total disponível na prateleira.
 function AjusteEstoque({ produto, aoSalvar }) {
   const trava = useRef(false);
   const [salvando, setSalvando] = useState(false);
@@ -121,6 +121,7 @@ function AjusteEstoque({ produto, aoSalvar }) {
   );
 }
 
+// Lista os produtos com preço, estoque e link para a página pública.
 function Produtos({ consulta }) {
   return (
     <section aria-labelledby="produtos-titulo" className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6">

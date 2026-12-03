@@ -17,6 +17,7 @@ export function precoEmCentavos(entrada) {
   return Number(reais + centavos.padEnd(2, '0'));
 }
 
+// Regra compartilhada entre o formulário e a API.
 export function validarProduto(entrada) {
   const dados = {
     nome: typeof entrada?.nome === 'string' ? entrada.nome.trim() : '',

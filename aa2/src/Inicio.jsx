@@ -19,6 +19,7 @@ function ProdutoDemonstracao() {
     const controller = new AbortController();
     const opcoes = { signal: controller.signal };
 
+    // Busca o exemplo e seu vendedor no JSON Server.
     async function carregar() {
       try {
         const produto = await consultarApi(`/produtos/${produtoDemoId}`, opcoes);

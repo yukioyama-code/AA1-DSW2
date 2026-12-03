@@ -36,6 +36,7 @@ function lerImagem(arquivo) {
   });
 }
 
+// Exibe a prévia ilustrativa da etiqueta.
 function EtiquetaProduto({ nome }) {
   return (
     <aside className="h-fit rounded-2xl bg-brand-dark p-5 text-center text-white shadow-card md:sticky md:top-20">
@@ -88,6 +89,7 @@ function FormularioProduto({ vendedor }) {
     if (trava.current) return;
 
     const valores = Object.fromEntries(new FormData(evento.currentTarget));
+    // Converte os campos numéricos antes de validar.
     const validacao = validarProduto({
       ...valores,
       precoCentavos: precoEmCentavos(valores.precoCentavos),

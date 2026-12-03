@@ -27,6 +27,7 @@ server.use('/api', (req, res, next) => {
 
 server.get('/api/vendas', (_req, res) => res.json(router.db.getState().vendas ?? []));
 
+// Troca o arquivo só após concluir a gravação.
 function salvarEstado(estado) {
   const temporario = `${database}.${randomUUID()}.tmp`;
   try {
@@ -53,6 +54,7 @@ server.post('/api/vendas', (req, res) => {
 
   const estado = router.db.getState();
   const vendas = estado.vendas ?? [];
+  // A mesma tentativa retorna a venda já gravada.
   const existente = vendas.find(venda => venda.id === tentativaId);
   if (existente) {
     if (existente.produtoId !== produtoId || existente.quantidade !== quantidade
@@ -84,6 +86,7 @@ server.post('/api/vendas', (req, res) => {
     criadoEm: new Date().toISOString(),
   };
   try {
+    // A declaração registra a venda; o vendedor ajusta o estoque.
     salvarEstado({ ...estado, vendas: [...vendas, venda] });
   } catch (erro) {
     console.error('Falha ao gravar retirada:', erro.message);
@@ -104,6 +107,7 @@ server.patch('/api/produtos/:id/estoque', (req, res) => {
   if (!produto) return res.status(404).json({ mensagem: 'Produto não encontrado.' });
   if (produto.vendedorId !== vendedorId) return res.status(403).json({ mensagem: 'Este produto não pertence ao vendedor selecionado.' });
   if (produto.estoque === estoque) return res.json(produto);
+  // Evita sobrescrever um ajuste feito em outra aba.
   if (produto.estoque !== estoqueAnterior) {
     return res.status(409).json({ mensagem: 'O estoque mudou. Recarregue o painel antes de ajustar.' });
   }
@@ -117,6 +121,7 @@ server.patch('/api/produtos/:id/estoque', (req, res) => {
   return res.json(atualizado);
 });
 
+// Valida o produto e confirma o vínculo com o vendedor.
 server.post('/api/produtos', (req, res) => {
   const { dados, erros } = validarProduto(req.body);
   if (Object.keys(erros).length) return res.status(422).json({ mensagem: 'Confira os dados do produto.', campos: erros });
