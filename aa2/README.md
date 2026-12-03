@@ -35,7 +35,7 @@ A página do produto consulta `GET /api/produtos/:id` e `GET /api/vendedores/:id
 
 ## Cadastro e painel do vendedor
 
-Para testar o pagamento, selecione a **vendedora de demonstração** e complete o cadastro da Ana em **Editar cadastro** com uma cidade e uma chave Pix fictícia, como `ana@example.com`. Abra o Café coado pelo painel, selecione duas unidades e clique em **Ver pagamento via Pix**. A tela mostra R$ 6,00 e permite copiar o código. Em **Já realizei o pagamento**, o comprador declara o pagamento e registra a retirada. A API grava a venda e a baixa de estoque juntas. A chave fictícia serve para demonstrar o fluxo local.
+Para testar o pagamento, selecione a **vendedora de demonstração** e complete o cadastro da Ana em **Editar cadastro** com uma cidade e uma chave Pix fictícia, como `ana@example.com`. Abra o Café coado pelo painel, selecione duas unidades e clique em **Ver pagamento via Pix**. A tela mostra R$ 6,00 e permite copiar o código. Em **Já realizei o pagamento**, o comprador declara o pagamento e registra a retirada. O estoque é ajustado pelo vendedor no painel. A chave fictícia serve para demonstrar o fluxo local.
 
 Ao abrir `/vendedor` sem uma seleção ativa, a aplicação encaminha para `/cadastro-vendedor`. Cadastre nome, cidade, tipo de chave Pix e chave Pix para criar um vendedor com identificador próprio.
 
@@ -57,6 +57,7 @@ Os avisos pendentes aparecem primeiro, com os mais recentes no início de cada s
 | `POST /api/produtos` | `{ vendedorId, nome, categoria, descricao, precoCentavos, estoque, estoqueMinimo, imagem }`; a imagem opcional é uma URL de dados. Valida os dados, vincula a um vendedor existente e retorna o produto com status 201. |
 | `POST /api/vendas` | `{ tentativaId, produtoId, quantidade, precoUnitarioCentavos }`; confere preço e estoque atuais, calcula o total e grava a retirada com status 201. Repetir a mesma confirmação retorna o registro existente com status 200. |
 | `GET /api/vendas` | Lista as retiradas declaradas. |
+| `PATCH /api/produtos/:id/estoque` | `{ vendedorId, estoqueAnterior, estoque }`; atualiza a quantidade informada pelo vendedor. Se outro ajuste já alterou a quantidade, retorna 409. |
 | `PATCH /api/vendedores/:id` | Atualiza os campos cadastrais enviados, valida o cadastro resultante e preserva o identificador. |
 | `GET /api/produtos?vendedorId=:id` | Lista os produtos do vendedor. |
 | `GET /api/avisosEstoque?vendedorId=:id` | Lista os avisos do vendedor. |

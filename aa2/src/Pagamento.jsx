@@ -80,7 +80,7 @@ function ConfirmarRetirada({ produto, quantidade, caminhoProduto }) {
   if (venda) {
     return (
       <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-        <p className="font-extrabold text-success" role="status">Retirada registrada. Estoque atualizado.</p>
+        <p className="font-extrabold text-success" role="status">Retirada registrada. O vendedor confere e ajusta o estoque pelo painel.</p>
         <Link className="mt-3 inline-block font-bold text-brand" to={caminhoProduto}>Voltar ao produto</Link>
       </div>
     );
@@ -92,7 +92,7 @@ function ConfirmarRetirada({ produto, quantidade, caminhoProduto }) {
         type="button" onClick={confirmar} disabled={pendente}>
         {pendente ? 'Registrando retirada…' : 'Já realizei o pagamento'}
       </button>
-      <p className="mt-2 text-xs text-muted">Ao confirmar, você declara o pagamento e registra a retirada. A verificação do Pix é feita pelo vendedor.</p>
+      <p className="mt-2 text-xs text-muted">Ao confirmar, você declara o pagamento e registra a retirada. O vendedor verifica o Pix e ajusta o estoque.</p>
       {erro && <p className="mt-2 text-sm font-bold text-red-700" role="alert">{erro}</p>}
     </div>
   );

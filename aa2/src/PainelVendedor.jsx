@@ -33,7 +33,10 @@ function useConsulta(caminho) {
     setResultado({ status: 'carregando', dados: [] });
     setTentativa(anterior => anterior + 1);
   }
-  return { ...resultado, atualizar, substituir: dados => setResultado({ status: 'pronto', dados }) };
+  function substituir(dados) {
+    setResultado(anterior => ({ status: 'pronto', dados: typeof dados === 'function' ? dados(anterior.dados) : dados }));
+  }
+  return { ...resultado, atualizar, substituir };
 }
 
 function FalhaConsulta({ consulta }) {
@@ -68,6 +71,56 @@ function Indicadores({ consulta }) {
 }
 
 // Lista os produtos com preço, estoque e link para a página pública.
+function AjusteEstoque({ produto, aoSalvar }) {
+  const trava = useRef(false);
+  const [salvando, setSalvando] = useState(false);
+  const [retorno, setRetorno] = useState(null);
+  const idCampo = `estoque-${produto.id}`;
+
+  async function salvar(evento) {
+    evento.preventDefault();
+    if (trava.current) return;
+    const valor = new FormData(evento.currentTarget).get('estoque');
+    const estoque = /^\d+$/.test(valor) ? Number(valor) : NaN;
+    if (!Number.isSafeInteger(estoque)) {
+      setRetorno({ erro: 'Informe uma quantidade inteira a partir de zero.' });
+      return;
+    }
+    trava.current = true;
+    setSalvando(true);
+    setRetorno(null);
+    try {
+      const atualizado = await consultarApi(`/produtos/${encodeURIComponent(produto.id)}/estoque`, {
+        method: 'PATCH',
+        body: JSON.stringify({ vendedorId: produto.vendedorId, estoque, estoqueAnterior: produto.estoque }),
+      });
+      aoSalvar(atualizado);
+      setRetorno({ sucesso: 'Estoque atualizado.' });
+    } catch (erro) {
+      setRetorno({ erro: erro.message });
+    } finally {
+      trava.current = false;
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <form className="w-full" onSubmit={salvar} noValidate>
+      <label className="block text-sm font-bold" htmlFor={idCampo}>Quantidade em estoque</label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input key={produto.estoque} className="min-h-11 w-28 rounded-xl border border-line bg-white px-3"
+          id={idCampo} name="estoque" type="number" min="0" step="1" required defaultValue={produto.estoque}
+          disabled={salvando} onChange={() => setRetorno(null)} aria-describedby={idCampo + '-feedback'} />
+        <button className={acao} type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar estoque'}</button>
+      </div>
+      <div id={idCampo + '-feedback'} className="mt-2 text-sm">
+        {retorno?.erro && <p className="text-red-700" role="alert">{retorno.erro}</p>}
+        {retorno?.sucesso && <p className="text-success" role="status">{retorno.sucesso}</p>}
+      </div>
+    </form>
+  );
+}
+
 function Produtos({ consulta }) {
   return (
     <section aria-labelledby="produtos-titulo" className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6">
@@ -89,6 +142,9 @@ function Produtos({ consulta }) {
                   <p className="mt-1 text-sm text-muted">{produto.estoque} {produto.estoque === 1 ? 'unidade' : 'unidades'} · {moeda.format(produto.precoCentavos / 100)}</p>
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${situacao.classe}`}>{situacao.nome}</span>
+                <AjusteEstoque produto={produto} aoSalvar={atualizado => {
+                  consulta.substituir(lista => lista.map(item => item.id === atualizado.id ? atualizado : item));
+                }} />
               </li>
             );
           })}

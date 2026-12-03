@@ -27,6 +27,22 @@ server.use('/api', (req, res, next) => {
 
 server.get('/api/vendas', (_req, res) => res.json(router.db.getState().vendas ?? []));
 
+function salvarEstado(estado) {
+  const temporario = `${database}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporario, JSON.stringify(estado, null, 2), { flag: 'wx' });
+    renameSync(temporario, database);
+  } catch (erro) {
+    try {
+      rmSync(temporario, { force: true });
+    } catch (falhaLimpeza) {
+      console.error('Falha ao limpar arquivo temporário:', falhaLimpeza.message);
+    }
+    throw erro;
+  }
+  router.db.setState(estado);
+}
+
 server.post('/api/vendas', (req, res) => {
   const { tentativaId, produtoId, quantidade, precoUnitarioCentavos } = req.body ?? {};
   if (typeof tentativaId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(tentativaId)
@@ -62,33 +78,43 @@ server.post('/api/vendas', (req, res) => {
     return res.status(409).json({ mensagem: 'O vendedor precisa configurar os dados Pix para registrar retiradas.' });
   }
 
-  const estoqueRestante = produto.estoque - quantidade;
   const venda = {
     id: tentativaId, produtoId, produtoNome: produto.nome, vendedorId: produto.vendedorId,
-    quantidade, precoUnitarioCentavos: produto.precoCentavos, totalCentavos, estoqueRestante,
+    quantidade, precoUnitarioCentavos: produto.precoCentavos, totalCentavos,
     criadoEm: new Date().toISOString(),
   };
-  const atualizado = {
-    ...estado,
-    produtos: estado.produtos.map(item => item.id === produtoId ? { ...item, estoque: estoqueRestante } : item),
-    vendas: [...vendas, venda],
-  };
-  // Publica estoque e venda em uma única troca de arquivo antes de atualizar a memória.
-  const temporario = `${database}.${randomUUID()}.tmp`;
   try {
-    writeFileSync(temporario, JSON.stringify(atualizado, null, 2), { flag: 'wx' });
-    renameSync(temporario, database);
+    salvarEstado({ ...estado, vendas: [...vendas, venda] });
   } catch (erro) {
-    try {
-      rmSync(temporario, { force: true });
-    } catch (falhaLimpeza) {
-      console.error('Falha ao limpar arquivo temporário da retirada:', falhaLimpeza.message);
-    }
     console.error('Falha ao gravar retirada:', erro.message);
     return res.status(500).json({ mensagem: 'Não foi possível salvar a retirada. Tente novamente.' });
   }
-  router.db.setState(atualizado);
   return res.status(201).json(venda);
+});
+
+server.patch('/api/produtos/:id/estoque', (req, res) => {
+  const { vendedorId, estoque, estoqueAnterior } = req.body ?? {};
+  if (typeof vendedorId !== 'string' || !vendedorId
+    || !Number.isSafeInteger(estoque) || estoque < 0
+    || !Number.isSafeInteger(estoqueAnterior) || estoqueAnterior < 0) {
+    return res.status(422).json({ mensagem: 'Informe uma quantidade inteira a partir de zero.' });
+  }
+  const estado = router.db.getState();
+  const produto = estado.produtos.find(item => item.id === req.params.id);
+  if (!produto) return res.status(404).json({ mensagem: 'Produto não encontrado.' });
+  if (produto.vendedorId !== vendedorId) return res.status(403).json({ mensagem: 'Este produto não pertence ao vendedor selecionado.' });
+  if (produto.estoque === estoque) return res.json(produto);
+  if (produto.estoque !== estoqueAnterior) {
+    return res.status(409).json({ mensagem: 'O estoque mudou. Recarregue o painel antes de ajustar.' });
+  }
+  const atualizado = { ...produto, estoque };
+  try {
+    salvarEstado({ ...estado, produtos: estado.produtos.map(item => item.id === produto.id ? atualizado : item) });
+  } catch (erro) {
+    console.error('Falha ao salvar estoque:', erro.message);
+    return res.status(500).json({ mensagem: 'Não foi possível salvar o estoque. Tente novamente.' });
+  }
+  return res.json(atualizado);
 });
 
 server.post('/api/produtos', (req, res) => {

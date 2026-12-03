@@ -133,28 +133,42 @@ test('API de vendedores, produtos e avisos, com banco temporário isolado', { ti
     assert.equal((await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados.length, 1);
   });
 
-  await t.test('registra retirada uma vez e rejeita preço antigo ou estoque insuficiente', async () => {
+  await t.test('registra cada declaração uma vez e preserva o estoque', async () => {
     const [produto] = (await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados;
     const venda = { tentativaId: randomUUID(), produtoId: produto.id, quantidade: 3, precoUnitarioCentavos: 350 };
     assert.deepEqual((await requisitar('/vendas')).dados, []);
     assert.equal((await requisitar('/vendas', 'POST', { ...venda, quantidade: 0 })).status, 422);
     assert.equal((await requisitar('/vendas', 'POST', { ...venda, precoUnitarioCentavos: 300 })).status, 409);
 
-    const concorrente = { ...venda, tentativaId: randomUUID() };
-    const respostas = await Promise.all([venda, concorrente].map(dados => requisitar('/vendas', 'POST', dados)));
-    assert.deepEqual(respostas.map(item => item.status).sort(), [201, 409]);
+    assert.equal((await requisitar('/vendas', 'POST', { ...venda, quantidade: 6 })).status, 409);
+    const respostas = await Promise.all([venda, venda].map(dados => requisitar('/vendas', 'POST', dados)));
+    assert.deepEqual(respostas.map(item => item.status).sort(), [200, 201]);
     const registrada = respostas.find(item => item.status === 201).dados;
     assert.equal(registrada.totalCentavos, 1050);
-    assert.equal(registrada.estoqueRestante, 2);
     assert.equal(registrada.vendedorId, vendedor.id);
     const repetida = await requisitar('/vendas', 'POST', { ...venda, tentativaId: registrada.id });
     assert.deepEqual(repetida, { status: 200, dados: registrada });
     assert.equal((await requisitar('/vendas', 'POST', { ...venda, tentativaId: registrada.id, quantidade: 1 })).status, 409);
     assert.deepEqual((await requisitar('/vendas')).dados, [registrada]);
-    assert.equal((await requisitar(`/produtos/${produto.id}`)).dados.estoque, 2);
+    assert.equal((await requisitar(`/produtos/${produto.id}`)).dados.estoque, 5);
     const persistido = JSON.parse(await readFile(database, 'utf8'));
     assert.deepEqual(persistido.vendas, [registrada]);
-    assert.equal(persistido.produtos.find(item => item.id === produto.id).estoque, 2);
+    assert.equal(persistido.produtos.find(item => item.id === produto.id).estoque, 5);
+  });
+
+  await t.test('vendedor ajusta o estoque e a API rejeita valores inválidos ou antigos', async () => {
+    const [produto] = (await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados;
+    const url = `/produtos/${produto.id}/estoque`;
+    const ajuste = { vendedorId: vendedor.id, estoqueAnterior: 5, estoque: 2 };
+    assert.equal((await requisitar(url, 'PATCH', { ...ajuste, estoque: -1 })).status, 422);
+    assert.equal((await requisitar(url, 'PATCH', { ...ajuste, estoque: 1.5 })).status, 422);
+    assert.equal((await requisitar(url, 'PATCH', { ...ajuste, vendedorId: 'ana-martins' })).status, 403);
+    assert.deepEqual(await requisitar(url, 'PATCH', ajuste), { status: 200, dados: { ...produto, estoque: 2 } });
+    assert.equal((await requisitar(url, 'PATCH', { ...ajuste, estoque: 1 })).status, 409);
+    assert.equal((await requisitar(url, 'PATCH', { ...ajuste, estoqueAnterior: 2, estoque: 0 })).status, 200);
+    assert.deepEqual((await requisitar(`/produtos/${produto.id}`)).dados, { ...produto, estoque: 0 });
+    const persistido = JSON.parse(await readFile(database, 'utf8'));
+    assert.equal(persistido.produtos.find(item => item.id === produto.id).estoque, 0);
   });
 
   await t.test('demais mutações permanecem bloqueadas', async () => {
