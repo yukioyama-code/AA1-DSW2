@@ -45,6 +45,59 @@ function CopiaECola({ codigo }) {
   );
 }
 
+function ConfirmarRetirada({ produto, quantidade, caminhoProduto }) {
+  const tentativa = useRef(null);
+  const enviando = useRef(false);
+  const [pendente, setPendente] = useState(false);
+  const [venda, setVenda] = useState(null);
+  const [erro, setErro] = useState('');
+
+  async function confirmar() {
+    if (enviando.current || venda) return;
+    enviando.current = true;
+    setPendente(true);
+    setErro('');
+    try {
+      tentativa.current ??= crypto.randomUUID();
+      const resultado = await consultarApi('/vendas', {
+        method: 'POST',
+        body: JSON.stringify({
+          tentativaId: tentativa.current,
+          produtoId: produto.id,
+          quantidade,
+          precoUnitarioCentavos: produto.precoCentavos,
+        }),
+      });
+      setVenda(resultado);
+    } catch (falha) {
+      setErro(falha.message);
+    } finally {
+      enviando.current = false;
+      setPendente(false);
+    }
+  }
+
+  if (venda) {
+    return (
+      <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <p className="font-extrabold text-success" role="status">Retirada registrada. Estoque atualizado.</p>
+        <Link className="mt-3 inline-block font-bold text-brand" to={caminhoProduto}>Voltar ao produto</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-5">
+      <button className="min-h-13 w-full rounded-xl bg-success px-5 font-extrabold text-white disabled:opacity-50"
+        type="button" onClick={confirmar} disabled={pendente}>
+        {pendente ? 'Registrando retirada…' : 'Já realizei o pagamento'}
+      </button>
+      <p className="mt-2 text-xs text-muted">Ao confirmar, você declara o pagamento e registra a retirada. A verificação do Pix é feita pelo vendedor.</p>
+      {erro && <p className="mt-2 text-sm font-bold text-red-700" role="alert">{erro}</p>}
+    </div>
+  );
+}
+
 function ResumoPagamento({ produto, vendedor, quantidade, totalCentavos }) {
   const foto = imagemProduto(produto.imagem);
   const total = moeda.format(totalCentavos / 100);
@@ -77,7 +130,12 @@ function ResumoPagamento({ produto, vendedor, quantidade, totalCentavos }) {
         )}
         <p className="mt-5 text-3xl font-black text-brand">{total}</p>
       </div>
-      {codigo ? <CopiaECola codigo={codigo} /> : (
+      {codigo ? (
+        <>
+          <CopiaECola codigo={codigo} />
+          <ConfirmarRetirada produto={produto} quantidade={quantidade} caminhoProduto={`/produto/${encodeURIComponent(produto.id)}`} />
+        </>
+      ) : (
         <p className="rounded-2xl bg-amber-50 p-4 text-sm font-bold text-warning" role="alert">{erroPix}</p>
       )}
     </>
