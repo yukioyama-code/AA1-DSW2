@@ -15,5 +15,6 @@
   "vendedores": [
     { "id": "ana-martins", "nome": "Ana Martins" }
   ],
-  "avisosEstoque": []
+  "avisosEstoque": [],
+  "vendas": []
 }

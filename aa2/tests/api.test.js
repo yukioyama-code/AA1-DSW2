@@ -1,8 +1,9 @@
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,9 @@ test('API de vendedores, produtos e avisos, com banco temporário isolado', { ti
   // Usa um banco temporário para não alterar os dados da aplicação.
   const diretorio = await mkdtemp(join(tmpdir(), 'vendinha-api-test-'));
   const database = join(diretorio, 'db.json');
+  const baseAntiga = JSON.parse(await readFile(new URL('../server/seed.json', import.meta.url), 'utf8'));
+  delete baseAntiga.vendas;
+  await writeFile(database, JSON.stringify(baseAntiga));
   const processo = spawn(process.execPath, [fileURLToPath(new URL('../server/index.js', import.meta.url))], {
     env: { ...process.env, VENDINHA_DB_FILE: database, VENDINHA_API_PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -127,6 +131,30 @@ test('API de vendedores, produtos e avisos, com banco temporário isolado', { ti
     assert.equal((await requisitar('/produtos', 'POST', { ...novoProduto, imagem: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 422);
     assert.equal((await requisitar('/produtos', 'POST', { ...novoProduto, vendedorId: 'inexistente' })).status, 404);
     assert.equal((await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados.length, 1);
+  });
+
+  await t.test('registra retirada uma vez e rejeita preço antigo ou estoque insuficiente', async () => {
+    const [produto] = (await requisitar(`/produtos?vendedorId=${vendedor.id}`)).dados;
+    const venda = { tentativaId: randomUUID(), produtoId: produto.id, quantidade: 3, precoUnitarioCentavos: 350 };
+    assert.deepEqual((await requisitar('/vendas')).dados, []);
+    assert.equal((await requisitar('/vendas', 'POST', { ...venda, quantidade: 0 })).status, 422);
+    assert.equal((await requisitar('/vendas', 'POST', { ...venda, precoUnitarioCentavos: 300 })).status, 409);
+
+    const concorrente = { ...venda, tentativaId: randomUUID() };
+    const respostas = await Promise.all([venda, concorrente].map(dados => requisitar('/vendas', 'POST', dados)));
+    assert.deepEqual(respostas.map(item => item.status).sort(), [201, 409]);
+    const registrada = respostas.find(item => item.status === 201).dados;
+    assert.equal(registrada.totalCentavos, 1050);
+    assert.equal(registrada.estoqueRestante, 2);
+    assert.equal(registrada.vendedorId, vendedor.id);
+    const repetida = await requisitar('/vendas', 'POST', { ...venda, tentativaId: registrada.id });
+    assert.deepEqual(repetida, { status: 200, dados: registrada });
+    assert.equal((await requisitar('/vendas', 'POST', { ...venda, tentativaId: registrada.id, quantidade: 1 })).status, 409);
+    assert.deepEqual((await requisitar('/vendas')).dados, [registrada]);
+    assert.equal((await requisitar(`/produtos/${produto.id}`)).dados.estoque, 2);
+    const persistido = JSON.parse(await readFile(database, 'utf8'));
+    assert.deepEqual(persistido.vendas, [registrada]);
+    assert.equal(persistido.produtos.find(item => item.id === produto.id).estoque, 2);
   });
 
   await t.test('demais mutações permanecem bloqueadas', async () => {
