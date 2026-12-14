@@ -1,3 +1,4 @@
+import AjusteEstoque from './AjusteEstoque.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { consultarApi } from './api.js';
@@ -68,7 +69,18 @@ function Indicadores({ consulta }) {
 }
 
 // Lista os produtos com preço, estoque e link para a página pública.
-function Produtos({ consulta }) {
+function Produtos({ consulta, historico }) {
+  const [aberto, setAberto] = useState(null);
+  const [sucesso, setSucesso] = useState(null);
+
+  function concluir(ajuste) {
+    consulta.substituir(consulta.dados.map(item => item.id === ajuste.produtoId
+      ? { ...item, estoque: ajuste.estoqueNovo } : item));
+    historico.atualizar();
+    setAberto(null);
+    setSucesso(ajuste.produtoId);
+  }
+
   return (
     <section aria-labelledby="produtos-titulo" className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm sm:p-6">
       <h2 id="produtos-titulo" className="text-xl font-black">Produtos</h2>
@@ -89,6 +101,14 @@ function Produtos({ consulta }) {
                   <p className="mt-1 text-sm text-muted">{produto.estoque} {produto.estoque === 1 ? 'unidade' : 'unidades'} · {moeda.format(produto.precoCentavos / 100)}</p>
                 </div>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${situacao.classe}`}>{situacao.nome}</span>
+                {aberto === produto.id ? (
+                  <AjusteEstoque produto={produto} cancelar={() => setAberto(null)} concluir={concluir}
+                    atualizar={() => { setAberto(null); consulta.atualizar(); historico.atualizar(); }} />
+                ) : (
+                  <button type="button" className={acao} disabled={aberto !== null}
+                    onClick={() => { setAberto(produto.id); setSucesso(null); }}>Ajustar estoque</button>
+                )}
+                {sucesso === produto.id && <p role="status" className="w-full text-sm text-success">Estoque atualizado.</p>}
               </li>
             );
           })}
@@ -180,6 +200,7 @@ function ConteudoPainel({ vendedor }) {
   const navegar = useNavigate();
   const { state } = useLocation();
   // Consulta somente os produtos e avisos do vendedor selecionado.
+  const historico = useConsulta(`/ajustesEstoque?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const produtos = useConsulta(`/produtos?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const avisos = useConsulta(`/avisosEstoque?vendedorId=${encodeURIComponent(vendedor.id)}`);
   const [conferindo, setConferindo] = useState(false);
@@ -203,9 +224,23 @@ function ConteudoPainel({ vendedor }) {
       {cadastroIncompleto && <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-warning">Complete os dados Pix desta vendinha em <Link className="font-bold underline" to="/cadastro-vendedor">Editar cadastro</Link> para gerar o código de pagamento dos produtos.</p>}
       <Indicadores consulta={produtos} />
       <div className="mt-7 grid items-start gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <Produtos consulta={produtos} />
+        <Produtos consulta={produtos} historico={historico} />
         <Avisos vendedorId={vendedor.id} consulta={avisos} aoConferir={setConferindo} />
       </div>
+      <section className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-sm">
+        <h2 className="text-xl font-black">Histórico de ajustes</h2>
+        {historico.status === 'erro' && <FalhaConsulta consulta={historico} />}
+        {historico.status === 'carregando' && <p role="status">Carregando ajustes…</p>}
+        {historico.status === 'pronto' && !historico.dados.length && <p className="mt-2 text-sm text-muted">Nenhum ajuste registrado.</p>}
+        <ul className="divide-y divide-line">
+          {historico.dados.map(item => (
+            <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+              <span className="break-words"><strong>{item.produtoNome}</strong> · {item.estoqueAnterior} → {item.estoqueNovo} unidades</span>
+              <time className="text-muted" dateTime={item.criadoEm}>{data.format(new Date(item.criadoEm))}</time>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

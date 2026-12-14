@@ -157,6 +157,28 @@ test('API de vendedores, produtos e avisos, com banco temporário isolado', { ti
     assert.equal(persistido.produtos.find(item => item.id === produto.id).estoque, 2);
   });
 
+  await t.test('ajusta estoque e preserva histórico por vendedor', async () => {
+    const { id: produtoId, vendedorId, estoque } = produtoOriginal;
+    const ajustar = campos => requisitar('/ajustesEstoque', 'POST', {
+      produtoId, vendedorId, estoqueAnterior: estoque, estoqueNovo: estoque + 2, ...campos,
+    });
+    assert.equal((await ajustar({ vendedorId: vendedor.id })).status, 403);
+    for (const campos of [{ estoqueNovo: -1 }, { estoqueNovo: 1.5 }, { estoqueNovo: estoque },
+      { estoqueNovo: null }, { estoqueNovo: '3' }]) {
+      assert.equal((await ajustar(campos)).status, 422);
+    }
+    const tentativas = await Promise.all([ajustar(), ajustar()]);
+    assert.deepEqual(tentativas.map(r => r.status).sort(), [201, 409]);
+    assert.equal((await ajustar({ estoqueAnterior: estoque + 2, estoqueNovo: 0 })).status, 201);
+    assert.equal((await ajustar({ estoqueAnterior: 0, estoqueNovo: 3 })).status, 201);
+    const historico = (await requisitar(`/ajustesEstoque?vendedorId=${vendedorId}`)).dados;
+    assert.deepEqual(historico.map(a => a.estoqueNovo), [3, 0, estoque + 2]);
+    assert.deepEqual((await requisitar(`/ajustesEstoque?vendedorId=${vendedor.id}`)).dados, []);
+    const banco = JSON.parse(await readFile(database, 'utf8'));
+    assert.deepEqual(banco.ajustesEstoque, historico.reverse());
+    assert.equal(banco.produtos.find(p => p.id === produtoId).estoque, 3);
+  });
+
   await t.test('demais mutações permanecem bloqueadas', async () => {
     assert.equal((await requisitar('/produtos/cafe-coado', 'PATCH', { estoque: 100 })).status, 405);
     assert.equal((await requisitar(`/avisosEstoque/${aviso.id}`, 'PATCH', { situacao: 'conferido' })).status, 405);

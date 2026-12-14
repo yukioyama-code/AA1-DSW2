@@ -1,3 +1,4 @@
+import { validarAjuste } from '../src/ajusteEstoque.js';
 import { randomUUID } from 'node:crypto';
 import { constants, copyFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,56 @@ server.use(jsonServer.bodyParser);
 server.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
+});
+
+function salvarEstoque(atualizado, res) {
+  // Publica estoque e histórico em uma única troca de arquivo antes de atualizar a memória.
+  const temporario = `${database}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporario, JSON.stringify(atualizado, null, 2), { flag: 'wx' });
+    renameSync(temporario, database);
+  } catch (erro) {
+    try {
+      rmSync(temporario, { force: true });
+    } catch (falhaLimpeza) {
+      console.error('Falha ao limpar arquivo temporário do estoque:', falhaLimpeza.message);
+    }
+    console.error('Falha ao gravar estoque:', erro.message);
+    res.status(500).json({ mensagem: 'Não foi possível salvar o estoque. Tente novamente.' });
+    return false;
+  }
+  router.db.setState(atualizado);
+  return true;
+}
+
+server.get('/api/ajustesEstoque', (req, res) => {
+  const ajustes = router.db.getState().ajustesEstoque ?? [];
+  res.json(ajustes.filter(item => item.vendedorId === req.query.vendedorId).reverse());
+});
+
+server.post('/api/ajustesEstoque', (req, res) => {
+  const { produtoId, vendedorId, estoqueAnterior, estoqueNovo } = req.body ?? {};
+  const estado = router.db.getState();
+  const produto = estado.produtos.find(item => item.id === produtoId);
+  if (!produto) return res.status(404).json({ mensagem: 'Produto não encontrado.' });
+  if (produto.vendedorId !== vendedorId) return res.status(403).json({ mensagem: 'Produto de outra vendinha.' });
+  if (estoqueAnterior !== produto.estoque) {
+    return res.status(409).json({ mensagem: 'O estoque mudou. Atualize o painel e confira o saldo antes de ajustar.' });
+  }
+  const mensagem = validarAjuste(estoqueAnterior, estoqueNovo);
+  if (mensagem) return res.status(422).json({ mensagem });
+
+  const ajuste = {
+    id: randomUUID(), produtoId, vendedorId, produtoNome: produto.nome,
+    estoqueAnterior, estoqueNovo, criadoEm: new Date().toISOString(),
+  };
+  const atualizado = {
+    ...estado,
+    produtos: estado.produtos.map(item => item.id === produtoId ? { ...item, estoque: estoqueNovo } : item),
+    ajustesEstoque: [...(estado.ajustesEstoque ?? []), ajuste],
+  };
+  if (!salvarEstoque(atualizado, res)) return;
+  return res.status(201).json(ajuste);
 });
 
 server.get('/api/vendas', (_req, res) => res.json(router.db.getState().vendas ?? []));
@@ -73,21 +124,7 @@ server.post('/api/vendas', (req, res) => {
     produtos: estado.produtos.map(item => item.id === produtoId ? { ...item, estoque: estoqueRestante } : item),
     vendas: [...vendas, venda],
   };
-  // Publica estoque e venda em uma única troca de arquivo antes de atualizar a memória.
-  const temporario = `${database}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporario, JSON.stringify(atualizado, null, 2), { flag: 'wx' });
-    renameSync(temporario, database);
-  } catch (erro) {
-    try {
-      rmSync(temporario, { force: true });
-    } catch (falhaLimpeza) {
-      console.error('Falha ao limpar arquivo temporário da retirada:', falhaLimpeza.message);
-    }
-    console.error('Falha ao gravar retirada:', erro.message);
-    return res.status(500).json({ mensagem: 'Não foi possível salvar a retirada. Tente novamente.' });
-  }
-  router.db.setState(atualizado);
+  if (!salvarEstoque(atualizado, res)) return;
   return res.status(201).json(venda);
 });
 
